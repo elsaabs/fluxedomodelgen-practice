@@ -11,9 +11,11 @@ A python module with an utility class used to generate a first order conservativ
 ## Dependencies
 
 Minimal
+
 - sympy
 - numpy
 - scipy
+- networkx
 
 For notebooks and plots
 
@@ -26,4 +28,4 @@ Copyright CNRS 2023
 
 ## Project status
 
-Early devellopment
+Early devel
