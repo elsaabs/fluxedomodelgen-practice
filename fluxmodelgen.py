@@ -12,120 +12,159 @@ import scipy as sc
 import networkx as nx
 
 class EDOFluxModel:
-    def __init__(self,
-                 pool_names,
-                 source_names,
-                 sink_names,
-                 fluxes_desc,
-                 graph_pos=None
-                ):
-        self.pool_names = pool_names
-        self.pool2var_d = {k:'X{}'.format(i+1) for i,k in enumerate(pool_names)}
-        self.vars2pool_d = {d:k for k,d in self.pool2var_d.items()}
-        self.source_names = source_names
-        self.sink_names = sink_names
+    def __init__(self,fluxes_desc):
         self.fluxes_desc = fluxes_desc
-        self.graph_pos = graph_pos
+        self._set_pool_names()
         self._set_fluxes_expr()
         self._set_symbols()
         self._set_pool_fluxes()
         self._set_pool_fluxes_jac()
-        self._set_source_fluxes()
-        self._set_sink_fluxes()
         self._set_flux_graph()
+    def _set_pool_names(self):
+        _tmp_l = []
+        for src,dst,f in self.fluxes_desc:
+            _tmp_l.append(src)
+            _tmp_l.append(dst)
+        self.pool_names = list(set(_tmp_l))
+        self.n_pools = len(self.pool_names)
     def _set_fluxes_expr(self):
         self.fluxes_expr = {}
         for src,dst,estr in self.fluxes_desc:
-            print(src,dst)
-            ee = sp.sympify(estr).subs(self.pool2var_d,simultaneous=True)
+            ee = sp.sympify(estr)
             if (src,dst) in self.fluxes_expr.keys():
                 self.fluxes_expr[(src,dst)] += ee
             else:
                 self.fluxes_expr[(src,dst)] = ee
     def _set_symbols(self):
-        # collect symbols
-        self.flux_symbs = {}
+        self.pool_symbols = [sp.Symbol(s) for s in self.pool_names]
+        self.flux_symbols = {}
         for e in self.fluxes_expr.values():
-            self.flux_symbs = set(list(self.flux_symbs)+list(e.free_symbols))
-        self.var_symbs = [sp.Symbol(s) for s in self.pool2var_d.values()]
-        self.param_symbs = [s for s in self.flux_symbs if s not in self.var_symbs]
-        self.nvars = len(self.var_symbs)
-        self.nparams = len(self.param_symbs)
+            ee = sp.simplify(e)
+            self.flux_symbols = set(list(self.flux_symbols)+list(ee.free_symbols))
+        self.flux_symbols = list(self.flux_symbols)
+        self.active_pools_symbols = [s for s in self.pool_symbols if s in self.flux_symbols]
+        self.active_pools_names = [s.__repr__() for s in self.active_pools_symbols]
+        self.n_pools_active = len(self.active_pools_names)
+        self.passive_pools_symbols = [s for s in self.pool_symbols if s not in self.active_pools_symbols]
+        self.passive_pools_names = [s.__repr__() for s in self.passive_pools_symbols]
+        self.n_pools_passive = len(self.passive_pools_names)
+        self.param_symbols = [s for s in self.flux_symbols if s not in self.pool_symbols]
+        self.param_names = [s.__repr__() for s in self.param_symbols]
+        self.n_params = len(self.param_names)
 
-    def _collect_fluxes(self,node_list):
-        res = {k:sp.sympify("0") for k in node_list}
+    def _collect_fluxes(self,pool_list):
+        res = {k:sp.sympify("0") for k in pool_list}
         for (src,dst),e in self.fluxes_expr.items():
-            if (src in node_list):
+            if (src in pool_list):
                 res[src] = res[src]-e
-            if (dst in node_list):
+            if (dst in pool_list):
                 res[dst] = res[dst]+e
-        post_func = sp.simplify
-        # post_func = lambda x:x
-        # post_func = sp.expand
         for k in res.keys():
-            res[k] = post_func(res[k])
+            res[k] = sp.simplify(res[k])
         return res
     def _set_pool_fluxes(self):
         self.pool_fluxes = self._collect_fluxes(self.pool_names)
-    def _set_source_fluxes(self):
-        self.source_fluxes = self._collect_fluxes(self.source_names)
-    def _set_sink_fluxes(self):
-        self.sink_fluxes = self._collect_fluxes(self.sink_names)
-
+        self.active_pool_fluxes = {k:self.pool_fluxes[k] for k in self.active_pools_names}
+        self.passive_pools_fluxes = {k:self.pool_fluxes[k] for k in self.passive_pools_names}
     def _set_pool_fluxes_jac(self):
         self.pool_fluxes_jac = {}
         for k,e in self.pool_fluxes.items():
             self.pool_fluxes_jac[k] = {}
-            for s in self.var_symbs:
+            for s in self.pool_symbols:
                 ks = s.__repr__()
                 self.pool_fluxes_jac[k][ks] = sp.diff(e,s)
+
     def _set_flux_graph(self):
-        nodes_names = self.pool_names + self.source_names
+        nodes_names = self.pool_names
         G =nx.DiGraph()
         G.add_nodes_from(nodes_names)
         G.add_edges_from((t for t in self.fluxes_expr.keys()))
         nx.set_edge_attributes(G,values=self.fluxes_expr,name='expr')
         self.flux_graph= G
-    def display_props(self):
-        pnames = ['{}({})'.format(k,d) for k,d in self.pool2var_d.items()]
-        print('pools : {}'.format(' '.join(pnames)))
-        print('sources : {}'.format(self.source_names))
-        print('Variables ({})'.format(self.nvars))
-        print(self.pool2var_d.values())
-        print('Parameters({})'.format(self.nparams))
-        print(self.param_symbs)
-    def draw_flux_graph(self,ax,with_eqs=False):
-        G = self.flux_graph
-        if (self.graph_pos is None):
-            pos= nx.layout.planar_layout(G)
-        else:
-            pos = self.graph_pos
-        nx.draw_networkx_nodes(G,pos,node_size=2000,node_shape='o',alpha=0.5,ax=ax)
-        nlabs = {k:k for k in G.nodes}
-        for k,v in self.pool2var_d.items():
-            nlabs[k] = '{}({})'.format(k,v)
-        nx.draw_networkx_labels(G,pos,labels=nlabs,font_size=10,ax=ax)
-        nx.draw_networkx_edges(G,pos,arrowsize=20,node_size=2000,ax=ax)
-        if (with_eqs):
-            elabs = {k:'${}$'.format(sp.latex(d)) for k,d in self.fluxes_expr.items()}
-            nx.draw_networkx_edge_labels(G,pos,edge_labels=elabs,font_size=9,label_pos=0.5,ax=ax)
-        return ax
+    def get_pool_dummyvar_maps(self,pool_order=None,istart=1,dummy_v='X'):
+        res = {}
+        i = 1
+        if (pool_order is not None):
+            for p in pool_order:
+                assert(p in self.pool_names)
+                res[p] = '{}{}'.format(dummy_v,i)
+                i+=1
+        for p in self.active_pools_names+self.passive_pools_names:
+            if (p not in res.keys()):
+                res[p] = '{}{}'.format(dummy_v,i)
+                i+=1
+        res_inv = {d:k for k,d in res.items()}
+        var_symbs = [sp.Symbol(k) for k in res.values()]
+        return res,res_inv,var_symbs
+
     def get_param_empty_dic(self):
-        return {s.__repr__():None for s in self.param_symbs}
+        return {s.__repr__():None for s in self.param_symbols}
+
     def get_residual_params(self,const_params):
-        var_params = tuple([s for s in self.param_symbs if s.__repr__() not in const_params.keys()])
+        var_params = tuple([s for s in self.param_symbols if s.__repr__() not in const_params.keys()])
         var_params_s = [s.__repr__() for s in var_params]
         return var_params,var_params_s
 
-    def get_model_funcs(self,const_params,vpar_func=None):
+    def display_props(self):
+        print('Pools ({})'.format(self.n_pools))
+        print(self.pool_names)
+        print('Active pools ({})'.format(self.n_pools_active))
+        print(self.active_pools_names)
+        print('Passive pools ({})'.format(self.n_pools_passive))
+        print(self.passive_pools_names)
+        print('Parameters ({})'.format(self.n_params))
+        print(self.param_names)
+
+    def draw_flux_graph(self,ax,graph_pos,with_eqs=False,dummy_pools=False,pool_order=None,istart=1,dummy_v='X'):
+        G = self.flux_graph
+        if (graph_pos is None):
+            pos= nx.layout.planar_layout(G)
+        else:
+            pos = graph_pos
+        nx.draw_networkx_nodes(G,pos,node_size=2000,node_shape='o',alpha=0.5,ax=ax)
+        nlabs = {k:k for k in G.nodes}
+        if (dummy_pools):
+            p2var,v2pool = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+            for k,v in p2var.items():
+                nlabs[k] = '{}({})'.format(k,v)
+        nx.draw_networkx_labels(G,pos,labels=nlabs,font_size=10,ax=ax)
+        nx.draw_networkx_edges(G,pos,arrowsize=20,node_size=2000,ax=ax)
+        if (with_eqs):
+            if (dummy_pools):
+                elabs = {k:'${}$'.format(sp.latex(d.subs(p2var))) for k,d in self.fluxes_expr.items()}
+            else:
+                elabs = {k:'${}$'.format(sp.latex(d)) for k,d in self.fluxes_expr.items()}
+            nx.draw_networkx_edge_labels(G,pos,edge_labels=elabs,font_size=9,label_pos=0.5,ax=ax)
+        return ax
+    def get_pool_fluxes(self,only_active=False,pool_order=None,istart=1,dummy_v='X'):
+        p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+        if (only_active):
+            vlist = [k for k in p2v.keys() if k in self.active_pools_names]
+        else:
+            vlist = [k for k in p2v.keys()]
+        Xsel = [s for s in X if v2p[s.__repr__()] in vlist]
+        fexprs = {k:self.pool_fluxes[k].subs(p2v) for k in vlist}
+        dfexprs = {}
+        for k in vlist:
+            dfexprs[k] = {}
+            for kk in vlist:
+                dfexprs[k][kk] = self.pool_fluxes_jac[k][kk].subs(p2v)
+        p2vred = {k:p2v[k] for k in vlist}
+        return fexprs,dfexprs,Xsel,vlist,p2vred
+
+    def get_model_funcs(self,const_params,
+                        vpar_func=None,
+                        only_active=False,
+                        pool_order=None,istart=1,dummy_v='X'
+                       ):
+        fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
-        X = [s for s in self.var_symbs]
         t = sp.Symbol('t')
         var_params,var_params_s = self.get_residual_params(const_params)
-        my_expr = [e.evalf(subs=subdc) for e in self.pool_fluxes.values()]
+        my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
         fraw = sp.lambdify((X,t)+var_params,expr=my_expr)
         jac = []
-        for (k,d) in self.pool_fluxes_jac.items():
+        for (k,d) in dfexprs.items():
             jac.append([e.evalf(subs=subdc) for e in d.values()])
         jexpr = sp.Matrix(jac)
 
@@ -138,4 +177,24 @@ class EDOFluxModel:
                 return fraw(X,t,**vpar_func(t))
             def df(X,t):
                 return dfraw(X,t,**vpar_func(t))
-        return f,df
+        return f, df, X, vlist, p2vred, fraw, dfraw
+
+
+    def get_model_funcs_fortran(self,const_params,
+                                vpar_func=None,
+                                only_active=False,
+                                pool_order=None,istart=1,dummy_v='X'
+                                ):
+        fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
+        subdc = {k:d for k,d in const_params.items()}
+        t = sp.Symbol('t')
+        var_params,var_params_s = self.get_residual_params(const_params)
+        my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
+        fraw = sp.lambdify((X,t)+var_params,expr=my_expr)
+        jac = []
+        for (k,d) in dfexprs.items():
+            jac.append([e.evalf(subs=subdc) for e in d.values()])
+        jexpr = sp.Matrix(jac)
+        fc = sp.printing.print_fcode(sp.Matrix(my_expr),assign_to='y')
+        dfc = sp.printing.print_fcode(jexpr,assign_to='dy')
+        return fc,dfc
