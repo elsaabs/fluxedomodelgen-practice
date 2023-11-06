@@ -81,21 +81,39 @@ class EDOFluxModel:
         G.add_edges_from((t for t in self.fluxes_expr.keys()))
         nx.set_edge_attributes(G,values=self.fluxes_expr,name='expr')
         self.flux_graph= G
-    def get_pool_dummyvar_maps(self,pool_order=None,istart=1,dummy_v='X'):
-        res = {}
-        i = 1
+
+    # def get_pool_dummyvar_maps(self,pool_order=None,istart=1,dummy_v='X'):
+    #     res = {}
+    #     i = 1
+    #     if (pool_order is not None):
+    #         for p in pool_order:
+    #             assert(p in self.pool_names)
+    #             res[p] = '{}{}'.format(dummy_v,i)
+    #             i+=1
+    #     for p in self.active_pools_names+self.passive_pools_names:
+    #         if (p not in res.keys()):
+    #             res[p] = '{}{}'.format(dummy_v,i)
+    #             i+=1
+    #     nv = i
+    #     res_inv = {d:k for k,d in res.items()}
+    #     var_symbs = [sp.Symbol(k) for k in res.values()]
+    #     # var_symbs = sp.symbols('{}:{}'.format())
+    #     return res,res_inv,var_symbs
+
+    def get_pool_dummyvar_maps(self,pool_order=None,istart=0,dummy_v='X'):
+        pnames = []
         if (pool_order is not None):
             for p in pool_order:
                 assert(p in self.pool_names)
-                res[p] = '{}{}'.format(dummy_v,i)
-                i+=1
+                pnames.append(p)
         for p in self.active_pools_names+self.passive_pools_names:
-            if (p not in res.keys()):
-                res[p] = '{}{}'.format(dummy_v,i)
-                i+=1
-        res_inv = {d:k for k,d in res.items()}
-        var_symbs = [sp.Symbol(k) for k in res.values()]
-        return res,res_inv,var_symbs
+            if (p not in pnames):
+                pnames.append(p)
+        nv =len(pnames)
+        var_symb = sp.IndexedBase(dummy_v,shape=(nv,),offset=istart)
+        res = {k:var_symb[i+istart] for i,k in enumerate(pnames)}
+        res_inv = {d.__repr__():k for k,d in res.items()}
+        return res,res_inv,var_symb
 
     def get_param_empty_dic(self):
         return {s.__repr__():None for s in self.param_symbols}
@@ -142,7 +160,6 @@ class EDOFluxModel:
             vlist = [k for k in p2v.keys() if k in self.active_pools_names]
         else:
             vlist = [k for k in p2v.keys()]
-        Xsel = [s for s in X if v2p[s.__repr__()] in vlist]
         fexprs = {k:self.pool_fluxes[k].subs(p2v) for k in vlist}
         dfexprs = {}
         for k in vlist:
@@ -150,12 +167,12 @@ class EDOFluxModel:
             for kk in vlist:
                 dfexprs[k][kk] = self.pool_fluxes_jac[k][kk].subs(p2v)
         p2vred = {k:p2v[k] for k in vlist}
-        return fexprs,dfexprs,Xsel,vlist,p2vred
+        return fexprs,dfexprs,X,vlist,p2vred
 
     def get_model_funcs(self,const_params,
                         vpar_func=None,
                         only_active=False,
-                        pool_order=None,istart=1,dummy_v='X'
+                        pool_order=None,istart=0,dummy_v='X'
                        ):
         fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
@@ -180,21 +197,49 @@ class EDOFluxModel:
         return f, df, X, vlist, p2vred, fraw, dfraw
 
 
-    def get_model_funcs_fortran(self,const_params,
+    def get_model_exprs_for_codegen(self,const_params,
                                 vpar_func=None,
                                 only_active=False,
                                 pool_order=None,istart=1,dummy_v='X'
                                 ):
         fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
-        t = sp.Symbol('t')
         var_params,var_params_s = self.get_residual_params(const_params)
-        my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
-        fraw = sp.lambdify((X,t)+var_params,expr=my_expr)
+        fexpr = [e.evalf(subs=subdc) for e in fexprs.values()]
         jac = []
         for (k,d) in dfexprs.items():
             jac.append([e.evalf(subs=subdc) for e in d.values()])
         jexpr = sp.Matrix(jac)
-        fc = sp.printing.print_fcode(sp.Matrix(my_expr),assign_to='y')
-        dfc = sp.printing.print_fcode(jexpr,assign_to='dy')
+
+        return fexpr,jexpr,X
+
+    def get_model_funcs_fortran(self,const_params,
+                                vpar_func=None,
+                                only_active=False,
+                                pool_order=None,istart=1,dummy_v='X',
+                                param_dtype_name = None,
+                                ):
+        from sympy.printing.fortran import FCodePrinter
+        fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
+        subdc = {k:d for k,d in const_params.items()}
+        t = sp.Symbol('t')
+        vp,vp_s = self.get_residual_params(const_params)
+        fe = [e.evalf(subs=subdc) for e in fexprs.values()]
+        jac = []
+        for (k,d) in dfexprs.items():
+            jac.append([e.evalf(subs=subdc) for e in d.values()])
+        je = sp.Matrix(jac)
+
+        class MIMICSPrinter(FCodePrinter):
+            def _print_Symbol(self,expr):
+                if ((expr in vp) and param_dtype_name is not None):
+                    return self._print('{}%{}'.format(param_dtype_name,expr.__repr__()))
+                else:
+                    return self._print(expr.__repr__())
+        ssets = dict(source_format='free',contract=False,standard=2003)
+        myprinter = MIMICSPrinter(ssets)
+        y = sp.IndexedBase('y',shape=(len(fe,)),offset=1)
+        yv = [y[i] for i in range(1,len(fe)+1)]
+        fc = myprinter.doprint(fe,assign_to=yv)
+        dfc = myprinter.doprint(je,assign_to='dy')
         return fc,dfc
