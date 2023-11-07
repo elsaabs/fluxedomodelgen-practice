@@ -12,7 +12,8 @@ import scipy as sc
 import networkx as nx
 
 class EDOFluxModel:
-    def __init__(self,fluxes_desc):
+    def __init__(self,fluxes_desc,simplify_exprs=True):
+        self.simplify_exprs = simplify_exprs
         self.fluxes_desc = fluxes_desc
         self._set_pool_names()
         self._set_fluxes_expr()
@@ -39,7 +40,10 @@ class EDOFluxModel:
         self.pool_symbols = [sp.Symbol(s) for s in self.pool_names]
         self.flux_symbols = {}
         for e in self.fluxes_expr.values():
-            ee = sp.simplify(e)
+            if (self.simplify_exprs):
+                ee = sp.simplify(e)
+            else:
+                ee = e
             self.flux_symbols = set(list(self.flux_symbols)+list(ee.free_symbols))
         self.flux_symbols = list(self.flux_symbols)
         self.active_pools_symbols = [s for s in self.pool_symbols if s in self.flux_symbols]
@@ -59,8 +63,9 @@ class EDOFluxModel:
                 res[src] = res[src]-e
             if (dst in pool_list):
                 res[dst] = res[dst]+e
-        for k in res.keys():
-            res[k] = sp.simplify(res[k])
+        if (self.simplify_exprs):
+            for k in res.keys():
+                res[k] = sp.simplify(res[k])
         return res
     def _set_pool_fluxes(self):
         self.pool_fluxes = self._collect_fluxes(self.pool_names)
