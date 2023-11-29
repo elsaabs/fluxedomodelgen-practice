@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Created on Tue Oct 31 17:16:35 2023
-Copyright CNRS
-@author: david.coulette@ens-lyon.fr
+
 """
 
 import sympy as sp
