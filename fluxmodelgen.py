@@ -174,23 +174,39 @@ class EDOFluxModel:
         p2vred = {k:p2v[k] for k in vlist}
         return fexprs,dfexprs,X,vlist,p2vred
 
+    def get_subst_pool_fluxes(self,pool_names=[],subst_params={}):
+        if (pool_names == []):
+            pool_names = list(self.pool_fluxes.keys())
+        res = {k: self.pool_fluxes[k].subs(subst_params) for k in pool_names}
+        return res
+
     def get_model_funcs(self,const_params,
                         vpar_func=None,
                         only_active=False,
-                        pool_order=None,istart=0,dummy_v='X'
+                        pool_order=None,istart=0,dummy_v='X',
+                        force_t_dep=True,
+                        full_output=True,
                        ):
         fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
-        t = sp.Symbol('t')
         var_params,var_params_s = self.get_residual_params(const_params)
+        # print('var_params {}'.format(var_params))
         my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
-        fraw = sp.lambdify((X,t)+var_params,expr=my_expr)
+
+        deps_t = len(var_params) > 0
+        if (deps_t or force_t_dep):
+            t = sp.Symbol('t')
+            raw_arg = (X,t)
+        else:
+            raw_arg = (X,)
+
+        fraw = sp.lambdify(raw_arg+var_params,expr=my_expr)
         jac = []
         for (k,d) in dfexprs.items():
             jac.append([e.evalf(subs=subdc) for e in d.values()])
         jexpr = sp.Matrix(jac)
 
-        dfraw = sp.lambdify((X,t)+var_params,jexpr)
+        dfraw = sp.lambdify(raw_arg+var_params,jexpr)
         if (vpar_func is None):
             f = fraw
             df = dfraw
@@ -199,8 +215,10 @@ class EDOFluxModel:
                 return fraw(X,t,**vpar_func(t))
             def df(X,t):
                 return dfraw(X,t,**vpar_func(t))
-        return f, df, X, vlist, p2vred, fraw, dfraw
-
+        if (full_output):
+            return f, df, X, vlist, p2vred, fraw, dfraw
+        else:
+            return f,df
 
     def get_model_exprs_for_codegen(self,const_params,
                                 vpar_func=None,
