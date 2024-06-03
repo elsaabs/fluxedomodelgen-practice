@@ -199,7 +199,7 @@ class EDOFluxModel:
             raw_arg = (X,t)
         else:
             raw_arg = (X,)
-
+        print('AAAA var params {}'.format(var_params))
         fraw = sp.lambdify(raw_arg+var_params,expr=my_expr)
         jac = []
         for (k,d) in dfexprs.items():

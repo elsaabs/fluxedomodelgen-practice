@@ -1,0 +1,3 @@
+isoc14 kinetics pftopt jopt 
+0        1        1     1
+8.477 9.661 2.623 1.086 17.810
