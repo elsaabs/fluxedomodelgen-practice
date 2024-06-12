@@ -2,8 +2,6 @@
 # -*- coding: utf-8 -*-
 """
 Created on Tue Nov 21 08:25:19 2023
-Copyright CNRS
-@author: david.coulette@ens-lyon.fr
 """
 
 import numpy as np
