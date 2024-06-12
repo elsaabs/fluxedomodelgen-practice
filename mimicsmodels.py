@@ -12,60 +12,62 @@ import numpy as np
 # 1 external sink (CO2) pooling all C02 outputs
 # 7 active pools (LITs,LITm,MICr,MICk, SOPp,SOCc,SOCa)
 # 35 parameters (either constant or time dependant)
+
 mimics_fluxes = {
 'kinetics1':  [
-    ('Sm', 'LITm', 'Im*(1 - fmx)'),
-    ('Ss', 'LITs', 'Is*(1 - fsx)'),
-    ('Sm', 'SOCp', 'Im*fmx'),
-    ('Ss', 'SOCc', 'Is*fsx'),
-    ('LITm', 'MICr', 'LITm*MGER1*MICr*V1x/(K1x + LITm)'),
-    ('LITm', 'CO2', 'LITm*MICr*V1x*(1 - MGER1)/(K1x + LITm)'),
-    ('LITs', 'MICr', 'LITs*MGER2*MICr*V2x/(K2x + LITs)'),
-    ('LITs', 'CO2', 'LITs*MICr*V2x*(1 - MGER2)/(K2x + LITs)'),
-    ('SOCa', 'MICr', 'MGER3*MICr*SOCa*V3x/(K3x + SOCa)'),
-    ('SOCa', 'CO2', 'MICr*SOCa*V3x*(1 - MGER3)/(K3x + SOCa)'),
-    ('LITm', 'MICk', 'LITm*MGEK1*MICk*W1x/(J1x + LITm)'),
-    ('LITm', 'CO2', 'LITm*MICk*W1x*(1 - MGEK1)/(J1x + LITm)'),
-    ('LITs', 'MICk', 'LITs*MGEK2*MICk*W2x/(J2x + LITs)'),
-    ('LITs', 'CO2', 'LITs*MICk*W2x*(1 - MGEK2)/(J2x + LITs)'),
-    ('SOCa', 'MICk', 'MGEK3*MICk*SOCa*W3x/(J3x + SOCa)'),
-    ('SOCa', 'CO2', 'MICk*SOCa*W3x*(1 - MGEK3)/(J3x + SOCa)'),
-    ('MICr', 'SOCp', 'MICr**betamicR*fr2px*tvmicRx'),
-    ('MICk', 'SOCp', 'MICk**betamicK*fk2px*tvmicKx'),
-    ('MICr', 'SOCc', 'MICr**betamicR*fr2cx*tvmicRx'),
-    ('MICk', 'SOCc', 'MICk**betamicK*fk2cx*tvmicKx'),
-    ('SOCp', 'SOCa', 'SOCp*desorpx'),
-    ('SOCc','SOCa', 'MICk*SOCc*W2x/(J2x*Q2x + SOCc) + MICr*SOCc*V2x/(K2x*Q1x + SOCc)'),
-    ('MICr', 'SOCa', 'MICr**betamicR*fr2ax*tvmicRx'),
-    ('MICk', 'SOCa', 'MICk**betamicK*fk2ax*tvmicKx')
+    ('Sm', 'LITm', 'Im*(1 - fm)'),
+    ('Ss', 'LITs', 'Is*(1 - fs)'),
+    ('Sm', 'SOCp', 'Im*fm'),
+    ('Ss', 'SOCc', 'Is*fs'),
+    ('LITm', 'MICr', 'LITm*mgeR1*MICr*V1/(K1 + LITm)'),
+    ('LITm', 'CO2', 'LITm*MICr*V1*(1 - mgeR1)/(K1 + LITm)'),
+    ('LITs', 'MICr', 'LITs*mgeR2*MICr*V2/(K2 + LITs)'),
+    ('LITs', 'CO2', 'LITs*MICr*V2*(1 - mgeR2)/(K2 + LITs)'),
+    ('SOCa', 'MICr', 'mgeR3*MICr*SOCa*V3/(K3 + SOCa)'),
+    ('SOCa', 'CO2', 'MICr*SOCa*V3*(1 - mgeR3)/(K3 + SOCa)'),
+    ('LITm', 'MICk', 'LITm*mgeK1*MICk*W1/(J1 + LITm)'),
+    ('LITm', 'CO2', 'LITm*MICk*W1*(1 - mgeK1)/(J1 + LITm)'),
+    ('LITs', 'MICk', 'LITs*mgeK2*MICk*W2/(J2 + LITs)'),
+    ('LITs', 'CO2', 'LITs*MICk*W2*(1 - mgeK2)/(J2 + LITs)'),
+    ('SOCa', 'MICk', 'mgeK3*MICk*SOCa*W3/(J3 + SOCa)'),
+    ('SOCa', 'CO2', 'MICk*SOCa*W3*(1 - mgeK3)/(J3 + SOCa)'),
+    ('MICr', 'SOCp', 'MICr**betamicR*fr2p*tvmicR'),
+    ('MICk', 'SOCp', 'MICk**betamicK*fk2p*tvmicK'),
+    ('MICr', 'SOCc', 'MICr**betamicR*fr2c*tvmicR'),
+    ('MICk', 'SOCc', 'MICk**betamicK*fk2c*tvmicK'),
+    ('SOCp', 'SOCa', 'SOCp*desorp'),
+    ('SOCc','SOCa', 'MICk*SOCc*W2/(J2*Q2 + SOCc) + MICr*SOCc*V2/(K2*Q1 + SOCc)'),
+    ('MICr', 'SOCa', 'MICr**betamicR*fr2a*tvmicR'),
+    ('MICk', 'SOCa', 'MICk**betamicK*fk2a*tvmicK')
 ],
 'kinetics2' : [
-('Sm', 'LITm', 'Im*(1 - fmx)'),
- ('Ss', 'LITs', 'Is*(1 - fsx)'),
- ('Sm', 'SOCp', 'Im*fmx'),
- ('Ss', 'SOCc', 'Is*fsx'),
- ('LITm', 'MICr', 'LITm*MGER1*MICr*V1x/(K1x + MICr)'),
- ('LITm', 'CO2', 'LITm*MICr*V1x*(1 - MGER1)/(K1x + MICr)'),
- ('LITs', 'MICr', 'LITs*MGER2*MICr*V2x/(K3x + MICr)'),
- ('LITs', 'CO2', 'LITs*MICr*V2x*(1 - MGER2)/(K2x + MICr)'),
- ('SOCa', 'MICr', 'MGER3*MICr*SOCa*V3x/(K3x + MICr)'),
- ('SOCa', 'CO2', 'MICr*SOCa*V3x*(1 - MGER3)/(K3x + MICr)'),
- ('LITm', 'MICk', 'LITm*MGEK1*MICk*W1x/(J1x + LITm)'),
- ('LITm', 'CO2', 'LITm*MICk*W1x*(1 - MGEK1)/(J1x + MICk)'),
- ('LITs', 'MICk', 'LITs*MGEK2*MICk*W2x/(J2x + MICk)'),
- ('LITs', 'CO2', 'LITs*MICk*W2x*(1 - MGEK2)/(J2x + MICk)'),
- ('SOCa', 'MICk', 'MGEK3*MICk*SOCa*W3x/(J3x + MICk)'),
- ('SOCa', 'CO2', 'MICk*SOCa*W3x*(1 - MGEK3)/(J3x + MICk)'),
- ('MICr', 'SOCp', 'MICr**betamicR*fr2px*tvmicRx'),
- ('MICk', 'SOCp', 'MICk**betamicK*fk2px*tvmicKx'),
- ('MICr', 'SOCc', 'MICr**betamicR*fr2cx*tvmicRx'),
- ('MICk', 'SOCc', 'MICk**betamicK*fk2cx*tvmicKx'),
- ('SOCp', 'SOCa', 'SOCp*desorpx'),
- ('SOCc','SOCa', 'MICk*SOCc*W2x/(J2x*Q2x + MICk) + MICr*SOCc*V2x/(K2x*Q1x + MICr)'),
- ('MICr', 'SOCa', 'MICr**betamicR*fr2ax*tvmicRx'),
- ('MICk', 'SOCa', 'MICk**betamicK*fk2ax*tvmicKx')
+('Sm', 'LITm', 'Im*(1 - fm)'),
+ ('Ss', 'LITs', 'Is*(1 - fs)'),
+ ('Sm', 'SOCp', 'Im*fm'),
+ ('Ss', 'SOCc', 'Is*fs'),
+ ('LITm', 'MICr', 'LITm*mgeR1*MICr*V1/(K1 + MICr)'),
+ ('LITm', 'CO2', 'LITm*MICr*V1*(1 - mgeR1)/(K1 + MICr)'),
+ ('LITs', 'MICr', 'LITs*mgeR2*MICr*V2/(K3 + MICr)'),
+ ('LITs', 'CO2', 'LITs*MICr*V2*(1 - mgeR2)/(K2 + MICr)'),
+ ('SOCa', 'MICr', 'mgeR3*MICr*SOCa*V3/(K3 + MICr)'),
+ ('SOCa', 'CO2', 'MICr*SOCa*V3*(1 - mgeR3)/(K3 + MICr)'),
+ ('LITm', 'MICk', 'LITm*mgeK1*MICk*W1/(J1 + LITm)'),
+ ('LITm', 'CO2', 'LITm*MICk*W1*(1 - mgeK1)/(J1 + MICk)'),
+ ('LITs', 'MICk', 'LITs*mgeK2*MICk*W2/(J2 + MICk)'),
+ ('LITs', 'CO2', 'LITs*MICk*W2*(1 - mgeK2)/(J2 + MICk)'),
+ ('SOCa', 'MICk', 'mgeK3*MICk*SOCa*W3/(J3 + MICk)'),
+ ('SOCa', 'CO2', 'MICk*SOCa*W3*(1 - mgeK3)/(J3 + MICk)'),
+ ('MICr', 'SOCp', 'MICr**betamicR*fr2p*tvmicR'),
+ ('MICk', 'SOCp', 'MICk**betamicK*fk2p*tvmicK'),
+ ('MICr', 'SOCc', 'MICr**betamicR*fr2c*tvmicR'),
+ ('MICk', 'SOCc', 'MICk**betamicK*fk2c*tvmicK'),
+ ('SOCp', 'SOCa', 'SOCp*desorp'),
+ ('SOCc','SOCa', 'MICk*SOCc*W2/(J2*Q2 + MICk) + MICr*SOCc*V2/(K2*Q1 + MICr)'),
+ ('MICr', 'SOCa', 'MICr**betamicR*fr2a*tvmicR'),
+ ('MICk', 'SOCa', 'MICk**betamicK*fk2a*tvmicK')
 ]
 }
+
 
 # parameter generating function
 # values and expressions from metaparameters
@@ -105,12 +107,12 @@ def get_mimics_params_orch_impl():
     # from routine mget  (possibly time dependant, but actually constant)
     def get_mge_params():
         res = {
-        'MGER1':0.55,
-        'MGER2':0.25,
-        'MGER3':0.55,
-        'MGEK1':0.75,
-        'MGEK2':0.35,
-        'MGEK3':0.75,
+        'mgeR1':0.55,
+        'mgeR2':0.25,
+        'mgeR3':0.55,
+        'mgeK1':0.75,
+        'mgeK2':0.35,
+        'mgeK3':0.75,
         }
         return res
     # from routine bgc_fractions
@@ -303,12 +305,12 @@ def get_mimics_params_ea():
     # from routine mget  (possibly time dependant, but actually constant)
     def get_mge_params():
         res = {
-        'MGER1':0.55,  # MGER1=0.50 in Zhang paper, but 0.55 in mimics fortran.
-        'MGER2':0.25,
-        'MGER3':0.55,
-        'MGEK1':0.75,
-        'MGEK2':0.35,
-        'MGEK3':0.75,
+        'mgeR1':0.55,  # mgeR1=0.50 in Zhang paper, but 0.55 in mimics fortran.
+        'mgeR2':0.25,
+        'mgeR3':0.55,
+        'mgeK1':0.75,
+        'mgeK2':0.35,
+        'mgeK3':0.75,
         }
         return res
     # from routine bgc_fractions
@@ -520,12 +522,12 @@ def get_mimics_params_const_test_imis(
     # from routine mget  (possibly time dependant, but actually constant)
     def get_mge_params():
         res = {
-        'MGER1':0.55,
-        'MGER2':0.25,
-        'MGER3':0.55,
-        'MGEK1':0.75,
-        'MGEK2':0.35,
-        'MGEK3':0.75,
+        'mgeR1':0.55,
+        'mgeR2':0.25,
+        'mgeR3':0.55,
+        'mgeK1':0.75,
+        'mgeK2':0.35,
+        'mgeK3':0.75,
         }
         return res
     # added by DC : moved cinputs from bgcfr to specific routine
@@ -744,12 +746,12 @@ def get_mimics_params_const_test_base(
     # from routine mget  (possibly time dependant, but actually constant)
     def get_mge_params():
         res = {
-        'MGER1':0.55,
-        'MGER2':0.25,
-        'MGER3':0.55,
-        'MGEK1':0.75,
-        'MGEK2':0.35,
-        'MGEK3':0.75,
+        'mgeR1':0.55,
+        'mgeR2':0.25,
+        'mgeR3':0.55,
+        'mgeK1':0.75,
+        'mgeK2':0.35,
+        'mgeK3':0.75,
         }
         return res
     # added by DC : moved cinputs from bgcfr to specific routine
