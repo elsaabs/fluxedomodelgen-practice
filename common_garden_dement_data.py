@@ -2,7 +2,8 @@
 import pandas as pd
 import numpy as np
 import io
-
+import os
+import json
 
 # dement substrates CNP stoechiometry
 _substrates_default_stoech = {
@@ -834,6 +835,10 @@ def get_montpellier_garden_temperature():
                               if k in ['Temp']}
     return np.array(list(env_d['Temp'].values()))
 
+def dict_from_json(filename):
+    with open(filename, 'r') as f:
+        res = json.load(f)
+    return res
 
 def get_montpellier_garden_lit_mic_dec(dpath):
     mic_fname = os.path.join(dpath,'mimics_mic_common_garden.json')

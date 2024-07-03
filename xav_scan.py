@@ -25,11 +25,6 @@ import multiprocessing
 
 from common_garden_dement_data import get_montpellier_garden_temperature, get_montpellier_garden_lit_mic_dec, get_montpellier_garden_flignin_c
 
-def dict_from_json(filename):
-    with open(filename, 'r') as f:
-        res = json.load(f)
-    return res
-
 # small classes to load parameters and equilibria stored in hdf5 files using the fotran code by YP. 
 class MimicsParams:
     def __init__(self,fname):
@@ -75,8 +70,8 @@ def get_mimics_params(xopt=None,fmetave=0.65):
 
     # common metaparameters
     #xav = xopt(1); xak= xopt(2); xdesorp = xopt(3); xbeta=xopt(4)
-    print(xopt)
-    print(xopt.shape)
+    # print(xopt)
+    # print(xopt.shape)
     xav,xak,xdesorp,xbeta,xdiffsoc = tuple(v for v in xopt)
     # xav = xopt[0] # xopt(1)
     # xdiffsoc = xopt[4]#xdiffsoc=xopt(5)
@@ -268,10 +263,10 @@ def get_mimics_params(xopt=None,fmetave=0.65):
         r = src_funcs[k](0)
         for kk,d in r.items():
             vparams_l.append(kk)
-    print('constant params ({})'.format(len(cparams)))
-    print(list(cparams.keys()))
-    print('variable params ({})'.format(len(vparams_l)))
-    print(vparams_l)
+    # print('constant params ({})'.format(len(cparams)))
+    # print(list(cparams.keys()))
+    # print('variable params ({})'.format(len(vparams_l)))
+    # print(vparams_l)
     
     def get_vparam_func(t):
         res = {}
@@ -338,7 +333,7 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
         return res
     mtpl_fmetave = {k:flignin_to_fmet(d) for k,d in mtpl_flignin.items()}
     #WIP
-    cparams,vp_func, temp_func = get_mimics_params(opt_p)
+    # cparams,vp_func, temp_func = get_mimics_params(opt_p)
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
     f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
                                                           pool_order=pool_order,
@@ -354,6 +349,15 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
     if (with_full_sol):
         res_sol={}
     for k in list(cg_sub_dat.keys()):
+        #
+        print(k,fmetave[k])
+        cparams,vp_func, temp_func = get_mimics_params(opt_p,fmetave=mtpl_fmetave[k])
+        f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
+                                                              pool_order=pool_order,
+                                                              # only_active=True,
+                                                              vpar_func=vp_func,
+                                                             )
+        #
         sel_sub,sel_mic = cg_sub_dat[k],cg_mic_dat[k]
         ystart = np.zeros(len(vlist))
         ystart[0] = sel_sub['LITm']['init'] *scal
@@ -436,7 +440,7 @@ if (__name__=="__main__"):
     # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
     # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
     xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
-    
+    # xav_arr = np.array([7e-2,])
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath,'wb') as f:
