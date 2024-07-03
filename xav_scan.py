@@ -324,34 +324,27 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
     else:
         return res
 ##############################################################################
-### WIP
-#### BEWARE NON WORKING YET
+
 def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
     mtpl_flignin = get_montpellier_garden_flignin_c()
     def flignin_to_fmet(fl):
-        res = [max(0,1.0*(0.85-0.013*fl*xcnleaf)) for xcnleaf in [35,60]]
+        # res = [max(0,1.0*(0.85-0.013*fl*xcnleaf)) for xcnleaf in [35,60]]
+        xcnleaf = 35
+        res = max(0,1.0*(0.85-0.013*fl*xcnleaf))
         return res
     mtpl_fmetave = {k:flignin_to_fmet(d) for k,d in mtpl_flignin.items()}
-    #WIP
-    # cparams,vp_func, temp_func = get_mimics_params(opt_p)
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
-    f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
-                                                          pool_order=pool_order,
-                                                          # only_active=True,
-                                                          vpar_func=vp_func,
-                                                         )
     ndays = 529
     nhours = ndays*24
     htimes = np.array(range(nhours))
-    ystart = np.zeros(len(vlist))
     scal = 1.0 / (96*96)
     res = {}
     if (with_full_sol):
         res_sol={}
     for k in list(cg_sub_dat.keys()):
         #
-        print(k,fmetave[k])
-        cparams,vp_func, temp_func = get_mimics_params(opt_p,fmetave=mtpl_fmetave[k])
+        kk = k.split('_')[0]
+        cparams,vp_func, temp_func = get_mimics_params(opt_p,fmetave=mtpl_fmetave[kk])
         f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
                                                               pool_order=pool_order,
                                                               # only_active=True,
@@ -431,7 +424,8 @@ if (__name__=="__main__"):
         print('Task {}'.format(t),flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
-        res = get_decay_db(emod,opt_p,with_full_sol=False)
+        # res = get_decay_db(emod,opt_p,with_full_sol=False)
+        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
         with open(fpath,'wb') as f:
             pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
