@@ -864,3 +864,4 @@ def get_montpellier_garden_flignin_c():
     dm_subs_ids = get_dement_subs_indexes()
     Lig_index = dm_subs_ids["Lignin"]
     mtpl_flignin_c = {k:get_atom_fractions(d,'C')[Lig_index] for k,d in mtpl_subs.items()}
+    return mtpl_flignin_c
