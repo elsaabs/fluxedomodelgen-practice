@@ -424,8 +424,8 @@ if (__name__=="__main__"):
         print('Task {}'.format(t),flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
-        # res = get_decay_db(emod,opt_p,with_full_sol=False)
-        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        res = get_decay_db(emod,opt_p,with_full_sol=False)
+        # res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
         with open(fpath,'wb') as f:
             pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
@@ -433,8 +433,8 @@ if (__name__=="__main__"):
     scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
     # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
     # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
-    # xav_arr = np.array([7e-2,])
+    # xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
+    xav_arr = np.array([7e-2,])
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath,'wb') as f:
