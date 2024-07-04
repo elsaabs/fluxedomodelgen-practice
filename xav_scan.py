@@ -905,7 +905,7 @@ if (__name__=="__main__"):
         dump_dir = sys.argv[1]
         nb_proc = int(sys.argv[2])
     else:
-        print('REquired args dup_dir, number of proc')
+        print('REquired args dup_dir, number of proc')    # mettre 1 pour nombre de processeurs
         exit()
     os.makedirs(dump_dir,exist_ok=True)
     sim_dir = "./data_yp_noturb/"
@@ -934,7 +934,7 @@ if (__name__=="__main__"):
     scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
     # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
     # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
+    xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)   # prendre un array d'une valeur
     
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
