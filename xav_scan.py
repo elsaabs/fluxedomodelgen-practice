@@ -381,7 +381,7 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
 def reload_xav_scan_data(dump_dir):
     with open(os.path.join(dump_dir,'xav_vals.pickle'),'rb') as f:
         xav_vals = pickle.load(f)
-    print(xav_vals)
+    # print(xav_vals)
     dec_vals = {}
     for iav in xav_vals.keys():
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
