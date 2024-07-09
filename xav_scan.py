@@ -292,7 +292,8 @@ def get_decay_db(emod, opt_p, cg_sub_dat, cg_mic_dat, with_full_sol=False):
     nhours = ndays * 24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
-    scal = 1.0 / (96 * 96)
+    # scal = 1.0 / (96*96)
+    scal = 1.0 / (32*32)
     res = {}
     if with_full_sol:
         res_sol = {}
@@ -336,7 +337,8 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
     ndays = 529
     nhours = ndays*24
     htimes = np.array(range(nhours))
-    scal = 1.0 / (96*96)
+    # scal = 1.0 / (96*96)
+    scal = 1.0 / (32*32)
     res = {}
     if (with_full_sol):
         res_sol={}
@@ -380,7 +382,7 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
 def reload_xav_scan_data(dump_dir):
     with open(os.path.join(dump_dir,'xav_vals.pickle'),'rb') as f:
         xav_vals = pickle.load(f)
-    print(xav_vals)
+    # print(xav_vals)
     dec_vals = {}
     for iav in xav_vals.keys():
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
@@ -429,7 +431,23 @@ if __name__ == "__main__":
     flux_desc = mimicsmodels.mimics_fluxes['kinetics1']
     emod = fgen.EDOFluxModel(flux_desc)
 
-    scan_v_fpath = os.path.join(dump_dir, 'xav_vals.pickle')
+
+    def task_func(t):
+        iav,xav = t
+        print('Task {}'.format(t),flush=True)
+        opt_p = np.copy(vdat.opt_params.values[0])
+        opt_p[0] = xav
+        # res = get_decay_db(emod,opt_p,with_full_sol=False)
+        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
+        with open(fpath,'wb') as f:
+            pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
+
+    scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
+    # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
+    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
+    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
+    xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
     # xav_arr = np.array([7e-2,])
     xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
     xav_vals = {i: v for i, v in enumerate(xav_arr)}
