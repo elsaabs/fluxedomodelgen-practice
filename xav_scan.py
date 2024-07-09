@@ -426,8 +426,8 @@ if (__name__=="__main__"):
         print('Task {}'.format(t),flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
-        res = get_decay_db(emod,opt_p,with_full_sol=False)
-        # res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        # res = get_decay_db(emod,opt_p,with_full_sol=False)
+        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
         with open(fpath,'wb') as f:
             pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
