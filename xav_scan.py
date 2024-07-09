@@ -22,6 +22,7 @@ import fluxmodelgen as fgen
 import mimicsmodels 
 import pickle
 import multiprocessing
+from functools import partial
 
 from common_garden_dement_data import get_montpellier_garden_temperature, get_montpellier_garden_lit_mic_dec, get_montpellier_garden_flignin_c
 
@@ -279,48 +280,46 @@ def get_mimics_params(xopt=None,fmetave=0.65):
 
 
 
-
-
-def get_decay_db(emod,opt_p,with_full_sol=False):
-    cparams,vp_func, temp_func = get_mimics_params(opt_p)
+def get_decay_db(emod, opt_p, cg_sub_dat, cg_mic_dat, with_full_sol=False):
+    cparams, vp_func, temp_func = get_mimics_params(opt_p)
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
-    f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
-                                                          pool_order=pool_order,
-                                                          # only_active=True,
-                                                          vpar_func=vp_func,
-                                                         )
+    f, df, X, vlist, p2vred, fraw, dfraw = emod.get_model_funcs(
+        const_params=cparams,
+        pool_order=pool_order,
+        vpar_func=vp_func,
+    )
     ndays = 529
-    nhours = ndays*24
+    nhours = ndays * 24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
-    scal = 1.0 / (96*96)
+    scal = 1.0 / (96 * 96)
     res = {}
-    if (with_full_sol):
-        res_sol={}
+    if with_full_sol:
+        res_sol = {}
     for k in list(cg_sub_dat.keys()):
-        sel_sub,sel_mic = cg_sub_dat[k],cg_mic_dat[k]
+        sel_sub, sel_mic = cg_sub_dat[k], cg_mic_dat[k]
         ystart = np.zeros(len(vlist))
-        ystart[0] = sel_sub['LITm']['init'] *scal
-        ystart[1] = sel_sub['LITs']['init'] *scal
-        ystart[2] = sel_mic['MICr']['init'] *scal
-        ystart[3] = sel_mic['MICk']['init'] *scal
-        ystart[6] = sel_sub['SOCa']['init'] *scal
+        ystart[0] = sel_sub['LITm']['init'] * scal
+        ystart[1] = sel_sub['LITs']['init'] * scal
+        ystart[2] = sel_mic['MICr']['init'] * scal
+        ystart[3] = sel_mic['MICk']['init'] * scal
+        ystart[6] = sel_sub['SOCa']['init'] * scal
         
-        y = sc.integrate.odeint(func=f,y0=ystart,t=htimes,
-                                Dfun=df
-                               )
+        y = sc.integrate.odeint(
+            func=f, y0=ystart, t=htimes, Dfun=df
+        )
     
         res[k] = {
-            'LITm':{'init':ystart[0],'end':y[-1,0]},
-            'LITs':{'init':ystart[1],'end':y[-1,1]},
-            'MICr':{'init':ystart[2],'end':y[-1,2]},
-            'MICk':{'init':ystart[3],'end':y[-1,3]},
-            'SOCa':{'init':ystart[6],'end':y[-1,6]},
+            'LITm': {'init': ystart[0], 'end': y[-1, 0]},
+            'LITs': {'init': ystart[1], 'end': y[-1, 1]},
+            'MICr': {'init': ystart[2], 'end': y[-1, 2]},
+            'MICk': {'init': ystart[3], 'end': y[-1, 3]},
+            'SOCa': {'init': ystart[6], 'end': y[-1, 6]},
         }
-        if (with_full_sol):
-            res_sol[k] = (htimes,p2vred,y)
-    if (with_full_sol):
-        return res,res_sol
+        if with_full_sol:
+            res_sol[k] = (htimes, p2vred, y)
+    if with_full_sol:
+        return res, res_sol
     else:
         return res
 ##############################################################################
@@ -398,52 +397,49 @@ def reload_xav_scan_data(dump_dir):
             mimics_dec[kk][k] = (_m_init-_m_end)/_m_init
     return xav_vals,dec_vals,mimics_dec
 
-if (__name__=="__main__"):
-    if (len(sys.argv) == 3):
+
+def task_func(t, vdat, emod, dump_dir, cg_sub_dat, cg_mic_dat):
+    iav, xav = t
+    print('Task {}'.format(t), flush=True)
+    opt_p = np.copy(vdat.opt_params.values[0])
+    opt_p[0] = xav
+    res = get_decay_db(emod, opt_p, cg_sub_dat=cg_sub_dat, cg_mic_dat=cg_mic_dat, with_full_sol=False)
+    fpath = os.path.join(dump_dir, 'decay_{:04d}.pickle'.format(iav))
+    with open(fpath, 'wb') as f:
+        pickle.dump(res, f, pickle.HIGHEST_PROTOCOL)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3:
         dump_dir = sys.argv[1]
         nb_proc = int(sys.argv[2])
     else:
-        print('REquired args dup_dir, number of proc')    # mettre 1 pour nombre de processeurs
+        print('Required args dump_dir, number of proc')
         exit()
-    os.makedirs(dump_dir,exist_ok=True)
+    os.makedirs(dump_dir, exist_ok=True)
     sim_dir = "./data_yp_noturb/"
-    params_files = glob.glob(os.path.join(sim_dir,"mimics_params.hdf5"))
+    params_files = glob.glob(os.path.join(sim_dir, "mimics_params.hdf5"))
     print(params_files)
     mmparams = MimicsParams(params_files[0])
-    fprof = os.path.join(sim_dir,"profile_validation.txt")
-    fparams = os.path.join(sim_dir,"params1.txt")
-    vdat = ValidationData(fprof,fparams)
-    cg_mic_dat,cg_sub_dat,CNP_dat,cg_ref_dec = get_montpellier_garden_lit_mic_dec('./data_common_garden_dement/')
+    fprof = os.path.join(sim_dir, "profile_validation.txt")
+    fparams = os.path.join(sim_dir, "params1.txt")
+    vdat = ValidationData(fprof, fparams)
+    cg_mic_dat, cg_sub_dat, CNP_dat, cg_ref_dec = get_montpellier_garden_lit_mic_dec('./data_common_garden_dement/')
 
     flux_desc = mimicsmodels.mimics_fluxes['kinetics1']
     emod = fgen.EDOFluxModel(flux_desc)
 
-
-    def task_func(t):
-        iav,xav = t
-        print('Task {}'.format(t),flush=True)
-        opt_p = np.copy(vdat.opt_params.values[0])
-        opt_p[0] = xav
-        res = get_decay_db(emod,opt_p,with_full_sol=False)
-        # res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
-        fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
-        with open(fpath,'wb') as f:
-            pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
-
-    scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
-    # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
-    xav_arr = np.array([7e-2,])
-    xav_vals = {i:v for i,v in enumerate(xav_arr)}
+    scan_v_fpath = os.path.join(dump_dir, 'xav_vals.pickle')
+    # xav_arr = np.array([7e-2,])
+    xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
+    xav_vals = {i: v for i, v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
-    with open(scan_v_fpath,'wb') as f:
-        pickle.dump(xav_vals,f,pickle.HIGHEST_PROTOCOL)
+    with open(scan_v_fpath, 'wb') as f:
+        pickle.dump(xav_vals, f, pickle.HIGHEST_PROTOCOL)
 
     tasks_params = list(xav_vals.items())
 
-    with multiprocessing.Pool(nb_proc) as p:
-        chk= p.map(task_func,tasks_params)
-    
+    task_func_partial = partial(task_func, vdat=vdat, emod=emod, dump_dir=dump_dir, cg_sub_dat=cg_sub_dat, cg_mic_dat=cg_mic_dat)
 
-    
+    with multiprocessing.Pool(nb_proc) as p:
+        chk = p.map(task_func_partial, tasks_params)
