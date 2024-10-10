@@ -279,6 +279,8 @@ def get_mimics_params(xopt=None,fmetave=0.65):
 
 
 
+
+
 def get_decay_db(emod,opt_p,with_full_sol=False):
     cparams,vp_func, temp_func = get_mimics_params(opt_p)
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
@@ -291,7 +293,8 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
     nhours = ndays*24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
-    scal = 1.0 / (96*96)
+    # scal = 1.0 / (96*96)
+    scal = 1.0 / (32*32)
     res = {}
     if (with_full_sol):
         res_sol={}
@@ -335,7 +338,8 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
     ndays = 529
     nhours = ndays*24
     htimes = np.array(range(nhours))
-    scal = 1.0 / (96*96)
+    # scal = 1.0 / (96*96)
+    scal = 1.0 / (32*32)
     res = {}
     if (with_full_sol):
         res_sol={}
@@ -379,12 +383,16 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
 def reload_xav_scan_data(dump_dir):
     with open(os.path.join(dump_dir,'xav_vals.pickle'),'rb') as f:
         xav_vals = pickle.load(f)
-    print(xav_vals)
+    # print(xav_vals)
     dec_vals = {}
     for iav in xav_vals.keys():
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
-        with open(fpath,'rb') as f:
-            dec_vals[iav] = pickle.load(f)
+        if os.path.exists(fpath):  # Check if the file exists
+            with open(fpath,'rb') as f:
+                dec_vals[iav] = pickle.load(f)
+        else:
+            print(f"Warning: File {fpath} not found, skipping this iav.")
+            continue  # Skip if the file does not exist
 
     mimics_dec = {}
 
@@ -395,13 +403,13 @@ def reload_xav_scan_data(dump_dir):
             _m_end = sum(dd['end'] for dd in d.values())
             mimics_dec[kk][k] = (_m_init-_m_end)/_m_init
     return xav_vals,dec_vals,mimics_dec
-
+ 
 if (__name__=="__main__"):
     if (len(sys.argv) == 3):
         dump_dir = sys.argv[1]
         nb_proc = int(sys.argv[2])
     else:
-        print('Required args dup_dir, number of proc')    # mettre 1 pour nombre de processeurs
+        print('Required args dup_dir, number of proc')
         exit()
     os.makedirs(dump_dir,exist_ok=True)
     sim_dir = "./data_yp_noturb/"
@@ -422,8 +430,8 @@ if (__name__=="__main__"):
         print('Task {}'.format(t),flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
-        res = get_decay_db(emod,opt_p,with_full_sol=False)
-        # res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        # res = get_decay_db(emod,opt_p,with_full_sol=False)
+        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
         with open(fpath,'wb') as f:
             pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
@@ -431,8 +439,9 @@ if (__name__=="__main__"):
     scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
     # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
     # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
-    xav_arr = np.array([7e-2])
+    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
+    xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
+    # xav_arr = np.array([7e-2,])
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath,'wb') as f:

@@ -22,7 +22,6 @@ import fluxmodelgen as fgen
 import mimicsmodels 
 import pickle
 import multiprocessing
-from functools import partial
 
 from common_garden_dement_data import get_montpellier_garden_temperature, get_montpellier_garden_lit_mic_dec, get_montpellier_garden_flignin_c
 
@@ -280,47 +279,49 @@ def get_mimics_params(xopt=None,fmetave=0.65):
 
 
 
-def get_decay_db(emod, opt_p, cg_sub_dat, cg_mic_dat, with_full_sol=False):
-    cparams, vp_func, temp_func = get_mimics_params(opt_p)
+
+
+def get_decay_db(emod,opt_p,with_full_sol=False):
+    cparams,vp_func, temp_func = get_mimics_params(opt_p)
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
-    f, df, X, vlist, p2vred, fraw, dfraw = emod.get_model_funcs(
-        const_params=cparams,
-        pool_order=pool_order,
-        vpar_func=vp_func,
-    )
+    f,df,X,vlist,p2vred,fraw,dfraw = emod.get_model_funcs(const_params=cparams,
+                                                          pool_order=pool_order,
+                                                          # only_active=True,
+                                                          vpar_func=vp_func,
+                                                         )
     ndays = 529
-    nhours = ndays * 24
+    nhours = ndays*24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
     # scal = 1.0 / (96*96)
     scal = 1.0 / (32*32)
     res = {}
-    if with_full_sol:
-        res_sol = {}
+    if (with_full_sol):
+        res_sol={}
     for k in list(cg_sub_dat.keys()):
-        sel_sub, sel_mic = cg_sub_dat[k], cg_mic_dat[k]
+        sel_sub,sel_mic = cg_sub_dat[k],cg_mic_dat[k]
         ystart = np.zeros(len(vlist))
-        ystart[0] = sel_sub['LITm']['init'] * scal
-        ystart[1] = sel_sub['LITs']['init'] * scal
-        ystart[2] = sel_mic['MICr']['init'] * scal
-        ystart[3] = sel_mic['MICk']['init'] * scal
-        ystart[6] = sel_sub['SOCa']['init'] * scal
+        ystart[0] = sel_sub['LITm']['init'] *scal
+        ystart[1] = sel_sub['LITs']['init'] *scal
+        ystart[2] = sel_mic['MICr']['init'] *scal
+        ystart[3] = sel_mic['MICk']['init'] *scal
+        ystart[6] = sel_sub['SOCa']['init'] *scal
         
-        y = sc.integrate.odeint(
-            func=f, y0=ystart, t=htimes, Dfun=df
-        )
+        y = sc.integrate.odeint(func=f,y0=ystart,t=htimes,
+                                Dfun=df
+                               )
     
         res[k] = {
-            'LITm': {'init': ystart[0], 'end': y[-1, 0]},
-            'LITs': {'init': ystart[1], 'end': y[-1, 1]},
-            'MICr': {'init': ystart[2], 'end': y[-1, 2]},
-            'MICk': {'init': ystart[3], 'end': y[-1, 3]},
-            'SOCa': {'init': ystart[6], 'end': y[-1, 6]},
+            'LITm':{'init':ystart[0],'end':y[-1,0]},
+            'LITs':{'init':ystart[1],'end':y[-1,1]},
+            'MICr':{'init':ystart[2],'end':y[-1,2]},
+            'MICk':{'init':ystart[3],'end':y[-1,3]},
+            'SOCa':{'init':ystart[6],'end':y[-1,6]},
         }
-        if with_full_sol:
-            res_sol[k] = (htimes, p2vred, y)
-    if with_full_sol:
-        return res, res_sol
+        if (with_full_sol):
+            res_sol[k] = (htimes,p2vred,y)
+    if (with_full_sol):
+        return res,res_sol
     else:
         return res
 ##############################################################################
@@ -379,36 +380,105 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
         return res
 ########################################################################################
 
+def get_daily_mass_with_flignin(emod, opt_p):
+    """
+    This function computes the values of the 5 variables (LITm, LITs, MICr, MICk, SOCa)
+    over 529 time steps, incorporating flignin to adjust fmetave.
+    """
+    # Get the flignin content and calculate fmetave
+    mtpl_flignin = get_montpellier_garden_flignin_c()
+    
+    # Convert flignin to fmetave for each location
+    def flignin_to_fmet(fl):
+        xcnleaf = 35
+        res = max(0, 1.0 * (0.85 - 0.013 * fl * xcnleaf))
+        return res
+    
+    # Select the key for the desired site (assuming you have multiple sites)
+    # For example, you can use 'site1' or any other identifier for the site you want
+    kk = 'site1'
+    
+    fmetave = flignin_to_fmet(mtpl_flignin[kk])
+    
+    # Set up the model and parameters with the dynamic fmetave
+    cparams, vp_func, temp_func = get_mimics_params(opt_p, fmetave=fmetave)
+    pool_order = ['LITm', 'LITs', 'MICr', 'MICk', 'SOCp', 'SOCc', 'SOCa', 'Sm', 'Ss', 'CO2']
+    
+    # Time steps for 529 days
+    ndays = 529
+    nhours = ndays * 24
+    htimes = np.array(range(nhours))
+    
+    # Get the model functions
+    f, df, X, vlist, p2vred, fraw, dfraw = emod.get_model_funcs(const_params=cparams,
+                                                                pool_order=pool_order,
+                                                                vpar_func=vp_func)
+
+    # Initialize the starting values (you can scale this if needed)
+    ystart = np.zeros(len(vlist))
+
+    # Example initialization values (modify if you need to take these from actual data)
+    ystart[0] = 1.0  # LITm
+    ystart[1] = 1.0  # LITs
+    ystart[2] = 1.0  # MICr
+    ystart[3] = 1.0  # MICk
+    ystart[6] = 1.0  # SOCa
+
+    # Integrate the system over time to get the values of the variables
+    y = sc.integrate.odeint(func=f, y0=ystart, t=htimes, Dfun=df)
+
+    # Collect the values over time
+    res = {
+        'time': htimes,
+        'LITm': y[:, 0],
+        'LITs': y[:, 1],
+        'MICr': y[:, 2],
+        'MICk': y[:, 3],
+        'SOCa': y[:, 6]
+    }
+
+    return res
+##############################################################################
+
 def reload_xav_scan_data(dump_dir):
-    with open(os.path.join(dump_dir,'xav_vals.pickle'),'rb') as f:
+    with open(os.path.join(dump_dir, 'xav_vals.pickle'), 'rb') as f:
         xav_vals = pickle.load(f)
-    # print(xav_vals)
+    
     dec_vals = {}
+    daily_vals = {}
+    
     for iav in xav_vals.keys():
-        fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
-        with open(fpath,'rb') as f:
-            dec_vals[iav] = pickle.load(f)
+        decay_fpath = os.path.join(dump_dir, 'decay_{:04d}.pickle'.format(iav))
+        daily_fpath = os.path.join(dump_dir, 'daily_{:04d}.pickle'.format(iav))
+        
+        if os.path.exists(decay_fpath):  # Check if the file exists
+            with open(decay_fpath,'rb') as f:
+                dec_vals[iav] = pickle.load(f)
+        else:
+            print(f"Warning: File {decay_fpath} not found, skipping this iav.")
+            continue  # Skip if the file does not exist  
+        
+        if os.path.exists(daily_fpath):  # Check if the file exists
+            with open(daily_fpath,'rb') as f:
+                daily_vals[iav] = pickle.load(f)
+        else:
+            print(f"Warning: File {daily_fpath} not found, skipping this iav.")
+            continue  # Skip if the file does not exist
 
     mimics_dec = {}
+    mimics_daily = {}
 
-    for kk,dd in dec_vals.items():
+    for kk, dd in dec_vals.items():
         mimics_dec[kk] = {}
-        for k,d in dd.items():
+        for k, d in dd.items():
             _m_init = sum(dd['init'] for dd in d.values())
             _m_end = sum(dd['end'] for dd in d.values())
-            mimics_dec[kk][k] = (_m_init-_m_end)/_m_init
-    return xav_vals,dec_vals,mimics_dec
+            mimics_dec[kk][k] = (_m_init - _m_end) / _m_init
 
+    for kk, dd in daily_vals.items():
+        mimics_daily[kk] = dd  
 
-def task_func(t, vdat, emod, dump_dir, cg_sub_dat, cg_mic_dat):
-    iav, xav = t
-    print('Task {}'.format(t), flush=True)
-    opt_p = np.copy(vdat.opt_params.values[0])
-    opt_p[0] = xav
-    res = get_decay_db(emod, opt_p, cg_sub_dat=cg_sub_dat, cg_mic_dat=cg_mic_dat, with_full_sol=False)
-    fpath = os.path.join(dump_dir, 'decay_{:04d}.pickle'.format(iav))
-    with open(fpath, 'wb') as f:
-        pickle.dump(res, f, pickle.HIGHEST_PROTOCOL)
+    return xav_vals, dec_vals, mimics_dec, mimics_daily
 
 
 if __name__ == "__main__":
@@ -416,8 +486,9 @@ if __name__ == "__main__":
         dump_dir = sys.argv[1]
         nb_proc = int(sys.argv[2])
     else:
-        print('Required args dump_dir, number of proc')
+        print('Required args: dump_dir, number of proc')
         exit()
+
     os.makedirs(dump_dir, exist_ok=True)
     sim_dir = "./data_yp_noturb/"
     params_files = glob.glob(os.path.join(sim_dir, "mimics_params.hdf5"))
@@ -431,33 +502,40 @@ if __name__ == "__main__":
     flux_desc = mimicsmodels.mimics_fluxes['kinetics1']
     emod = fgen.EDOFluxModel(flux_desc)
 
-
     def task_func(t):
-        iav,xav = t
-        print('Task {}'.format(t),flush=True)
+        iav, xav = t
+        print('Task {}'.format(t), flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
-        # res = get_decay_db(emod,opt_p,with_full_sol=False)
-        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
-        fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
-        with open(fpath,'wb') as f:
-            pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
+        
+        # Get decay rates with flignin
+        decay_res = get_decay_db_with_flignin(emod, opt_p, with_full_sol=False)
+        
+        # Get daily values with flignin
+        daily_res = get_daily_mass_with_flignin(emod, opt_p)
 
-    scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
-    # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
-    # xav_arr = np.array([7e-2,])
-    xav_arr = np.linspace(2.0e-2,2.5e-1,20*nb_proc)
+        # Save the decay results
+        decay_fpath = os.path.join(dump_dir, 'decay_{:04d}.pickle'.format(iav))
+        with open(decay_fpath, 'wb') as f:
+            pickle.dump(decay_res, f, pickle.HIGHEST_PROTOCOL)
+
+        # Save the daily values results
+        daily_fpath = os.path.join(dump_dir, 'daily_{:04d}.pickle'.format(iav))
+        with open(daily_fpath, 'wb') as f:
+            pickle.dump(daily_res, f, pickle.HIGHEST_PROTOCOL)
+
+    scan_v_fpath = os.path.join(dump_dir, 'xav_vals.pickle')
+    xav_arr = np.linspace(1.0e-2, 2e-1, 10 * nb_proc)
     xav_vals = {i: v for i, v in enumerate(xav_arr)}
+
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath, 'wb') as f:
         pickle.dump(xav_vals, f, pickle.HIGHEST_PROTOCOL)
 
     tasks_params = list(xav_vals.items())
 
-    task_func_partial = partial(task_func, vdat=vdat, emod=emod, dump_dir=dump_dir, cg_sub_dat=cg_sub_dat, cg_mic_dat=cg_mic_dat)
-
     with multiprocessing.Pool(nb_proc) as p:
-        chk = p.map(task_func_partial, tasks_params)
+        chk = p.map(task_func, tasks_params)
+    
+
+    
