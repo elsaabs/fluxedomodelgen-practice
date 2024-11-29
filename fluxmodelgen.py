@@ -190,7 +190,6 @@ class EDOFluxModel:
         fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
         var_params,var_params_s = self.get_residual_params(const_params)
-        # print('var_params {}'.format(var_params))
         my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
 
         deps_t = len(var_params) > 0
@@ -199,7 +198,6 @@ class EDOFluxModel:
             raw_arg = (X,t)
         else:
             raw_arg = (X,)
-        # print('AAAA var params {}'.format(var_params))
         fraw = sp.lambdify(raw_arg+var_params,expr=my_expr)
         jac = []
         for (k,d) in dfexprs.items():
@@ -220,6 +218,66 @@ class EDOFluxModel:
         else:
             return f,df
 
+    def get_raw_fluxes_keys(self):
+        return list(self.fluxes_expr.keys())
+    def get_flux_func(self,kflux,const_params,
+                             vpar_func=None,
+                             pool_order=None,
+                             istart=0,
+                             dummy_v='X',
+                             force_t_dep=True):
+        p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+        var_params,var_params_s = self.get_residual_params(const_params)
+        subdc = {k:d for k,d in const_params.items()}
+        fexpr = self.fluxes_expr[kflux].subs(p2v).evalf(subs=subdc)
+        
+        
+        deps_t = len(var_params) > 0
+        if (deps_t or force_t_dep):
+            t = sp.Symbol('t')
+            raw_arg = (X,t)
+        else:
+            raw_arg = (X,) 
+        fraw = sp.lambdify(raw_arg+var_params,expr=fexpr)
+        if (vpar_func is None):
+            f = fraw
+        else:
+            def f(X,t):
+                return fraw(X,t,**vpar_func(t))
+        return f
+
+    # def get_detailed_fluxes_funcs(self,const_params,
+    #                          vpar_func=None,
+    #                          pool_order=None,
+    #                          istart=0,
+    #                          dummy_v='X',
+    #                          force_t_dep=True):
+    #     p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+    #     var_params,var_params_s = self.get_residual_params(const_params)
+    #     subdc = {k:d for k,d in const_params.items()}
+    #     raw_fexprs = {kt: e.subs(p2v).evalf(subs=subdc) for kt,e in self.fluxes_expr.items()}
+    #     deps_t = len(var_params) > 0
+    #     if (deps_t or force_t_dep):
+    #         t = sp.Symbol('t')
+    #         raw_arg = (X,t)
+    #     else:
+    #         raw_arg = (X,)       
+    #     res_raw = {kt:sp.lambdify(raw_arg+var_params,expr=e) for kt,e in raw_fexprs.items()}
+    #     res = {}
+    #     for kt,fraw in res_raw.items():
+    #         if (vpar_func is None):
+    #             res[kt] = fraw
+    #         else:
+    #             def f(X,t):
+    #                 return fraw(X,t,**vpar_func(t))
+    #             res[kt] = f
+        # if (vpar_func is None):
+        #     def ftest(k,X,t):
+        #         return res_raw[k](X,t)
+        # else:
+        #     def ftest(k,X,t):
+        #         return res_raw[k](X,t,**vpar_func(t))
+        # return res
     def get_model_exprs_for_codegen(self,const_params,
                                 vpar_func=None,
                                 only_active=False,
