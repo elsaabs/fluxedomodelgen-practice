@@ -268,6 +268,29 @@ class EDOFluxModel:
                 return fraw(X,t,**vpar_func(t))
         return f
 
+    def get_function_from_expr(self,exp_str,const_params,
+                             vpar_func=None,
+                             pool_order=None,
+                             istart=0,
+                             dummy_v='X',
+                             force_t_dep=True):
+        p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+        var_params,var_params_s = self.get_residual_params(const_params)
+        subdc = {k:d for k,d in const_params.items()}
+        fexpr = sp.sympify(exp_str).subs(p2v).evalf(subs=subdc)
+        deps_t = len(var_params) > 0
+        if (deps_t or force_t_dep):
+            t = sp.Symbol('t')
+            raw_arg = (X,t)
+        else:
+            raw_arg = (X,) 
+        fraw = sp.lambdify(raw_arg+var_params,expr=fexpr)
+        if (vpar_func is None):
+            f = fraw
+        else:
+            def f(X,t):
+                return fraw(X,t,**vpar_func(t))
+        return f     
 
     def get_model_exprs_for_codegen(self,const_params,
                                 vpar_func=None,
