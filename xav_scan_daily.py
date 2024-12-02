@@ -427,15 +427,10 @@ def get_daily_mass_with_flignin(emod, opt_p):
     # Integrate the system over time to get the values of the variables
     y = sc.integrate.odeint(func=f, y0=ystart, t=htimes, Dfun=df)
 
-    # Collect the values over time
-    res = {
-        'time': htimes,
-        'LITm': y[:, 0],
-        'LITs': y[:, 1],
-        'MICr': y[:, 2],
-        'MICk': y[:, 3],
-        'SOCa': y[:, 6]
-    }
+    # Collect the values over time for all variables
+    res = {'time': htimes}
+    for idx, var in enumerate(vlist):
+        res[var] = y[:, idx]
 
     return res
 ##############################################################################
