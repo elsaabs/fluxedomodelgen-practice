@@ -189,7 +189,6 @@ class EDOFluxModel:
         fexprs,dfexprs,X,vlist,p2vred = self.get_pool_fluxes(only_active,pool_order,istart,dummy_v)
         subdc = {k:d for k,d in const_params.items()}
         var_params,var_params_s = self.get_residual_params(const_params)
-        # print('var_params {}'.format(var_params))
         my_expr = [e.evalf(subs=subdc) for e in fexprs.values()]
 
         deps_t = len(var_params) > 0
@@ -198,7 +197,6 @@ class EDOFluxModel:
             raw_arg = (X,t)
         else:
             raw_arg = (X,)
-        # print('AAAA var params {}'.format(var_params))
         fraw = sp.lambdify(raw_arg+var_params,expr=my_expr)
         jac = []
         for (k,d) in dfexprs.items():
@@ -218,6 +216,80 @@ class EDOFluxModel:
             return f, df, X, vlist, p2vred, fraw, dfraw
         else:
             return f,df
+
+    def get_flux_functions_keys(self):
+        """
+        Return the list of individual fluxes names as tuple of strings (src,dest)
+        """
+        return list(self.fluxes_expr.keys())
+    def get_flux_function(self,kflux,const_params,
+                             vpar_func=None,
+                             pool_order=None,
+                             istart=0,
+                             dummy_v='X',
+                             force_t_dep=True):
+        """
+        Parameters:
+        
+        kflux : 2-tuple of strings (src,dest) 
+            Identifier of the flux sources and destination pools
+        vpar_func (optional): function 
+            Function returning a dictionnary of time variable parameters
+        pool_order : list of strings
+            List of pools names defining the mapping between pools and array indexes
+            for the vectorial input (dummy variable) of the generated function
+        istart : int
+            Starting index for the dummy variable names
+        force_t_dep : bool
+            Force the returned function signature to include t as an argument
+            even if there are no explicit time dependencies in the model. 
+
+        Returns : a numerical function taking a dummy vector of pool values X and time and returning
+                  the value of the flux from pool klux[0] to pool kflux[1]
+        """
+        p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+        var_params,var_params_s = self.get_residual_params(const_params)
+        subdc = {k:d for k,d in const_params.items()}
+        fexpr = self.fluxes_expr[kflux].subs(p2v).evalf(subs=subdc)
+        
+        
+        deps_t = len(var_params) > 0
+        if (deps_t or force_t_dep):
+            t = sp.Symbol('t')
+            raw_arg = (X,t)
+        else:
+            raw_arg = (X,) 
+        fraw = sp.lambdify(raw_arg+var_params,expr=fexpr)
+        if (vpar_func is None):
+            f = fraw
+        else:
+            def f(X,t):
+                return fraw(X,t,**vpar_func(t))
+        return f
+
+    def get_function_from_expr(self,exp_str,const_params,
+                             vpar_func=None,
+                             pool_order=None,
+                             istart=0,
+                             dummy_v='X',
+                             force_t_dep=True):
+        p2v,v2p,X = self.get_pool_dummyvar_maps(pool_order,istart,dummy_v)
+        var_params,var_params_s = self.get_residual_params(const_params)
+        subdc = {k:d for k,d in const_params.items()}
+        fexpr = sp.sympify(exp_str).subs(p2v).evalf(subs=subdc)
+        deps_t = len(var_params) > 0
+        if (deps_t or force_t_dep):
+            t = sp.Symbol('t')
+            raw_arg = (X,t)
+        else:
+            raw_arg = (X,) 
+        fraw = sp.lambdify(raw_arg+var_params,expr=fexpr)
+        if (vpar_func is None):
+            f = fraw
+        else:
+            def f(X,t):
+                return fraw(X,t,**vpar_func(t))
+        return f     
 
     def get_model_exprs_for_codegen(self,const_params,
                                 vpar_func=None,
