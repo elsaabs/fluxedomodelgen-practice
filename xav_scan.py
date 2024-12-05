@@ -289,7 +289,7 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
                                                           # only_active=True,
                                                           vpar_func=vp_func,
                                                          )
-    ndays = 529
+    ndays = 1
     nhours = ndays*24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
@@ -328,10 +328,10 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
 def site_filter(site_key):
     res = True
     #uncomment the 4 following lines modify to select site
-    # selected_key = "SPA23_x300_MTPL5"
-    # res = res and (site_key==selected_key)
-    # if res:
-    #     print("WARNING SELECTING ONLY {}".format(selected_key))
+    selected_key = "SPA23_x300_MTPL5"
+    res = res and (site_key==selected_key)
+    if res:
+        print("WARNING SELECTING ONLY {}".format(selected_key))
     # #
     return res
 
@@ -346,7 +346,7 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
         return res
     mtpl_fmetave = {k:flignin_to_fmet(d) for k,d in mtpl_flignin.items()}
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
-    ndays = 529
+    ndays = 1
     nhours = ndays*24
     htimes = np.array(range(nhours))
     # scal = 1.0 / (96*96)
@@ -472,16 +472,17 @@ if (__name__=="__main__"):
     #
     #
     xav_filtering = True
-    if (xav_filtering):
-        filtered_tasks_params = [t for t in tasks_params if abs(t[1]-0.08) < 5e-3]
-        print("CAVEAT selecting  {} tasks over {}".format(len(filtered_tasks_params),len(tasks_params)))
+    target_xav = 0.05965  # Specify the desired xav value
+    if xav_filtering:
+        filtered_tasks_params = [t for t in tasks_params if abs(t[1] - target_xav) < 1e-4]
+        print("CAVEAT selecting  {} tasks over {}".format(len(filtered_tasks_params), len(tasks_params)))
         print("Remaining xav values")
         print(filtered_tasks_params)
         tasks_to_do = filtered_tasks_params
     else:
         tasks_to_do = tasks_params
     with multiprocessing.Pool(nb_proc) as p:
-        chk= p.map(task_func,tasks_to_do)
+        chk = p.map(task_func, tasks_to_do)
 
     
 
