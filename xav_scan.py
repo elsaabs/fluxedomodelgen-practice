@@ -324,6 +324,17 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
         return res,res_sol
     else:
         return res
+
+def site_filter(site_key):
+    res = True
+    #uncomment the 4 following lines modify to select site
+    # selected_key = "SPA23_x300_MTPL5"
+    # res = res and (site_key==selected_key)
+    # if res:
+    #     print("WARNING SELECTING ONLY {}".format(selected_key))
+    # #
+    return res
+
 ##############################################################################
 
 def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
@@ -344,6 +355,9 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
     if (with_full_sol):
         res_sol={}
     for k in list(cg_sub_dat.keys()):
+        #
+        if not(site_filter(k)):
+            continue
         #
         kk = k.split('_')[0]
         cparams,vp_func, temp_func = get_mimics_params(opt_p,fmetave=mtpl_fmetave[kk])
@@ -373,7 +387,10 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
             'SOCa':{'init':ystart[6],'end':y[-1,6]},
         }
         if (with_full_sol):
-            res_sol[k] = (htimes,p2vred,y)
+            # res_sol[k] = (htimes,p2vred,y)
+            res_sol[k] = {'time':htimes}
+            for iv,vname in enumerate(vlist):
+                res_sol[k][vname] = y[:,iv]
     if (with_full_sol):
         return res,res_sol
     else:
@@ -426,27 +443,45 @@ if (__name__=="__main__"):
         print('Task {}'.format(t),flush=True)
         opt_p = np.copy(vdat.opt_params.values[0])
         opt_p[0] = xav
+        full_sol = True
         # res = get_decay_db(emod,opt_p,with_full_sol=False)
-        res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        # res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=False)
+        if (full_sol):
+            res,res_sol = get_decay_db_with_flignin(emod,opt_p,with_full_sol=full_sol)
+        else:
+            res = get_decay_db_with_flignin(emod,opt_p,with_full_sol=full_sol)
         fpath = os.path.join(dump_dir,'decay_{:04d}.pickle'.format(iav))
         with open(fpath,'wb') as f:
             pickle.dump(res,f,pickle.HIGHEST_PROTOCOL)
-
+        if (full_sol):
+            sol_fpath = os.path.join(dump_dir, 'hourly_{:04d}.pickle'.format(iav))
+            with open(sol_fpath,'wb') as f:
+                pickle.dump(res_sol,f,pickle.HIGHEST_PROTOCOL)
+                
     scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
-    # xav_arr = np.linspace(1.0e-2,5.0e-1,4*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
-    # xav_arr = np.linspace(2.0e-2,2.5e-1,5*nb_proc)
     xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
-    # xav_arr = np.array([7e-2,])
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath,'wb') as f:
         pickle.dump(xav_vals,f,pickle.HIGHEST_PROTOCOL)
 
     tasks_params = list(xav_vals.items())
-
+    for ii,dd in xav_vals.items():
+        print(ii,dd)
+    #
+    #
+    xav_filtering = True
+    if (xav_filtering):
+        filtered_tasks_params = [t for t in tasks_params if abs(t[1]-0.08) < 5e-3]
+        print("CAVEAT selecting  {} tasks over {}".format(len(filtered_tasks_params),len(tasks_params)))
+        print("Remaining xav values")
+        print(filtered_tasks_params)
+        tasks_to_do = filtered_tasks_params
+    else:
+        tasks_to_do = tasks_params
     with multiprocessing.Pool(nb_proc) as p:
-        chk= p.map(task_func,tasks_params)
+        chk= p.map(task_func,tasks_to_do)
+
     
 
     
