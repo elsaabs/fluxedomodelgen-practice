@@ -459,7 +459,8 @@ if (__name__=="__main__"):
                 pickle.dump(res_sol,f,pickle.HIGHEST_PROTOCOL)
                 
     scan_v_fpath = os.path.join(dump_dir,'xav_vals.pickle')
-    xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
+    # xav_arr = np.linspace(1.0e-2,2e-1,10*nb_proc)
+    xav_arr = np.linspace(1.0e-2,2e-1,200)
     xav_vals = {i:v for i,v in enumerate(xav_arr)}
     print("Starting xav scan", flush=True)
     with open(scan_v_fpath,'wb') as f:
