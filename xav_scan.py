@@ -289,7 +289,7 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
                                                           # only_active=True,
                                                           vpar_func=vp_func,
                                                          )
-    ndays = 1
+    ndays = 529
     nhours = ndays*24
     htimes = np.array(range(nhours))
     ystart = np.zeros(len(vlist))
@@ -327,11 +327,11 @@ def get_decay_db(emod,opt_p,with_full_sol=False):
 
 def site_filter(site_key):
     res = True
-    #uncomment the 4 following lines modify to select site
-    selected_key = "SPA23_x300_MTPL5"
-    res = res and (site_key==selected_key)
-    if res:
-        print("WARNING SELECTING ONLY {}".format(selected_key))
+    # #uncomment the 4 following lines modify to select site
+    # selected_key = "FIN01_x300_080"
+    # res = res and (site_key==selected_key)
+    # if res:
+    #     print("WARNING SELECTING ONLY {}".format(selected_key))
     # #
     return res
 
@@ -346,11 +346,12 @@ def get_decay_db_with_flignin(emod,opt_p,with_full_sol=False):
         return res
     mtpl_fmetave = {k:flignin_to_fmet(d) for k,d in mtpl_flignin.items()}
     pool_order = ['LITm','LITs','MICr','MICk','SOCp','SOCc','SOCa','Sm','Ss','CO2']
-    ndays = 1
+    ndays = 529
     nhours = ndays*24
     htimes = np.array(range(nhours))
     # scal = 1.0 / (96*96)
-    scal = 1.0 / (32*32)
+    # scal = 1.0 / (32*32)
+    scal = 1.0
     res = {}
     if (with_full_sol):
         res_sol={}
