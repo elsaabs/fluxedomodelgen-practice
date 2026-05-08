@@ -22,4 +22,4 @@ source ~/mimenv_obelix/bin/activate
 echo "Running job with ID: $PBS_JOBID"
 
 # Run your script
-python xav_scan.py output_20250324_01 4
+tvmicr_base=0.0002 tvmick_base=0.0001 python xav_scan.py output_20250324_01 4

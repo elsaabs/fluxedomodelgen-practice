@@ -156,8 +156,8 @@ def get_mimics_params(xopt=None,fmetave=0.65):
         tvref = max(0.6,min(1.3,tvref)) # 0.8-1.2 based on Wieder et al., 2015    
         betamic = 1.0
         res = {
-        'tvmicR':0.00052 * tvref * np.exp(0.3 * fmetave) ,
-        'tvmicK':0.00024 * tvref * np.exp(0.1 * fmetave),
+        'tvmicR':0.0001 * tvref * np.exp(0.3 * fmetave) ,
+        'tvmicK':0.00005 * tvref * np.exp(0.1 * fmetave),
         'betamicR':betamic*xbeta,
         'betamicK':betamic*xbeta,
         }
@@ -472,7 +472,7 @@ if (__name__=="__main__"):
         print(ii,dd)
     #
     #
-    xav_filtering = True
+    xav_filtering = False
     target_xav = 0.05965  # Specify the desired xav value
     if xav_filtering:
         filtered_tasks_params = [t for t in tasks_params if abs(t[1] - target_xav) < 1e-4]
